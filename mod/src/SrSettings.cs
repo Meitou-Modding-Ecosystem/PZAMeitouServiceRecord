@@ -70,6 +70,12 @@ public sealed class SrSettings
     [Setting("Window open at start", Hint = "The Service Record window (Shift+R) opens when a game starts.", SubGroup = "Window")]
     public bool WindowStartOpen { get; set; }
 
+    // 0.1.9 (the user, 2026-11-30: "optional ... on by default if TWR is enabled"): The Wasteland Remembers' titles on the Fighter page.
+    // Only does anything when TWR is loaded; Service Record never needs TWR.
+    [Setting("Show The Wasteland Remembers' titles", Hint = "With The Wasteland Remembers installed, the titles it gave a fighter show under the name on the Fighter page. Does nothing without it.",
+        SubGroup = "Window")]
+    public bool TwrTitles { get; set; } = true;
+
     [Setting("Window X", Hint = "Where the window was left (a fraction of the screen; drag the window to move it).", Min = -1, Max = 1, Step = 0.001, SubGroup = "Window")]
     public double WindowX { get; set; }
 

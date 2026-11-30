@@ -49,7 +49,9 @@ public static class SrWindow
         s_squad = [.. list.OrderBy(p => p.Name, StringComparer.Ordinal)];
         // 0.1.4: the Fighter page's own character, record or not (a fresh one is in no list above): its name and post
         ulong want = s_fighter;
-        s_shown = want != 0 && SrBridge.Cold(world, SrBridge.IdOf(want)) is { } f ? new Shown(want, f.Name, SrSave.CommandOf(f.Stats)?.PostNumber ?? 0) : null;
+        // 0.1.9: and The Wasteland Remembers' titles for that fighter (read here, on the game thread, as its API asks)
+        s_shown = want != 0 && SrBridge.Cold(world, SrBridge.IdOf(want)) is { } f
+            ? new Shown(want, f.Name, SrSave.CommandOf(f.Stats)?.PostNumber ?? 0, SrSystem.Settings.TwrTitles ? SrTwr.Titles(world, f.Name) : []) : null;
     }
 
     /// <summary>A new world (new game or load, 0.1.5; under SrSystem.Lock): the squad list and the Fighter page's character are ids of the
@@ -63,12 +65,13 @@ public static class SrWindow
     }
 
     /// <summary>The Fighter page's character as the tick last saw it (any character, with a record or not).</summary>
-    sealed record Shown(ulong Key, string Name, int Post);
+    sealed record Shown(ulong Key, string Name, int Post, IReadOnlyList<(string Name, bool Squad)> Titles);
 
     static volatile Shown? s_shown;
 
     /// <summary>For the offline check: the Fighter page's character without a world.</summary>
-    public static void SetShownForCheck(ulong key, string name, int post) => s_shown = new Shown(key, name, post);
+    public static void SetShownForCheck(ulong key, string name, int post, IReadOnlyList<(string Name, bool Squad)>? titles = null) =>
+        s_shown = new Shown(key, name, post, titles ?? []);
 
     /// <summary>For the offline check: the Fighter page on <paramref name="key"/> (as STA does with a selected character).</summary>
     public static void SelectFighterForCheck(ulong key) { s_fighter = key; s_dirty = true; }
@@ -360,9 +363,19 @@ public static class SrWindow
         var shown = s_shown is { } x && x.Key == s_fighter ? x : null;   // 0.1.4: a character with no record yet has its name too
         string name = me?.Name ?? shown?.Name ?? "";
         int post = me?.Post ?? shown?.Post ?? 0;
-        if (st is null) return SrPages.FighterText(name, new Stats(), false, post);
+        if (st is null) return WithTitles(SrPages.FighterText(name, new Stats(), false, post), shown);
         BuildRadar(squad, st, name);
-        return SrPages.FighterText(name, st, true, post);
+        return WithTitles(SrPages.FighterText(name, st, true, post), shown);
+    }
+
+    /// <summary>0.1.9: TWR's titles for the fighter under the name line (the page itself is the plugin's, proven equal: the line is added
+    /// here). Nothing when TWR isn't there or gives none.</summary>
+    static string WithTitles(string page, Shown? shown)
+    {
+        if (!SrSystem.Settings.TwrTitles || shown is not { Titles.Count: > 0 } sh) return page;   // the setting Off: at once, without a tick
+        int nl = page.IndexOf('\n');
+        string line = TS(S_MEITOU_F_TITLES, string.Join(", ", sh.Titles.Select(t => t.Name))) + "\n";
+        return nl < 0 ? page + "\n" + line : page[..(nl + 1)] + line + page[(nl + 1)..];
     }
 
     static void BuildRadar(List<Person> squad, Stats st, string myName)

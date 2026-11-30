@@ -315,6 +315,7 @@ public static class SrText
     public const string S_MEITOU_HELP_SQUAD = "meitou.help.squad";
     public const string S_MEITOU_HELP_ARCHIVE = "meitou.help.archive";
     public const string S_MEITOU_HELP_TIMES = "meitou.help.times";
+    public const string S_MEITOU_F_TITLES = "meitou.f.titles";
 
     /// <summary>Every key with its English text, in the list's order.</summary>
     public static readonly (string Key, string En)[] Table =
@@ -624,9 +625,10 @@ public static class SrText
         (S_HELP_LANGUAGE, "Language: the window follows Kenshi's own language (English, Russian, Chinese or Japanese); Language=en in PZAServiceRecord.ini keeps it in English. A change needs a game restart. The After-Action Reports are in English for now."),
         (S_MEITOU_HELP_COMMAND, "CHAIN OF COMMAND: posts and who leads whom come from the PZA Military Manager. Its window is not in the Meitou version yet. Posts already in the save (set with the RE_Kenshi version) show on the Fighter page and after the name on the Squad page, and they are kept when Meitou saves the game."),
         (S_MEITOU_HELP_LANGUAGE, "Language: the window follows Meitou's own language (English, Russian, Chinese or Japanese); the Language setting on Meitou's Settings > Mods page picks another. A change needs a game restart. The After-Action Reports are in English for now."),
-        (S_MEITOU_HELP_FIGHTER, "Fighter: everything recorded for one character. It opens on the character you have selected; Back and Next step through your squad, \"STA\" jumps back to the selected character."),
+        (S_MEITOU_HELP_FIGHTER, "Fighter: everything recorded for one character. It opens on the character you have selected; Back and Next step through your squad, \"STA\" jumps back to the selected character. With The Wasteland Remembers installed, the titles it gave this fighter show under the name (Settings > Mods: Show The Wasteland Remembers' titles, on by default)."),
         (S_MEITOU_HELP_SQUAD, "Squad: your squad as a table, best first; animals' names are ^alavender^n. The six buttons under it pick the column it is sorted by: kills, knockouts, damage dealt, biggest hit, damage taken, friendly fire."),
         (S_MEITOU_HELP_ARCHIVE, "Kept reports: this window shows the battles of this session only, but every report is also kept in a text file, one per faction, in %LOCALAPPDATA%\\kenshi\\PZAServiceRecord\\reports (each starts with the save it was written in; the RE_Kenshi version writes to the same files). Report numbers carry on from the last kept report. A report is about 3 KB. On Meitou's Settings > Mods page, Report archive turns this off and Report archive max MB (50) caps the folder; at the cap nothing more is written."),
         (S_MEITOU_HELP_TIMES, "Times: \"1:23\" is the time since you loaded the game, at the game's speed (paused time doesn't count); a battle's length and when each person went down use it. Next to it, in brackets, Kenshi's own clock: \"1:23 (07:41)\". Each report's title has the Day it happened, and its first lines say \"In game: Day 413, 07:40 to 07:52\". The Recent page shows both: \"[1:23 | Day 413, 07:41]\". If the Day is one off from the game's own, change Game day offset on Meitou's Settings > Mods page."),
+        (S_MEITOU_F_TITLES, "Titles (The Wasteland Remembers): {1}"),
     ];
 }
