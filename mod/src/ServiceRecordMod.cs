@@ -34,6 +34,7 @@ public sealed class ServiceRecordMod : IMod
         PZA.ServiceRecord.Meitou.Aar.GameClock.KeepLatest = true;   // 0.1.4: events read the tick's exact game time (GameClock.KeepLatest)
         SrWindow.Group.Changed += Changed;   // 0.1.4: the rules and the reports follow the Settings page at once
         SrReports.LoadPlurals(context.Folder);
+        SrBridge.Db = context.Data;
         SrSystem.Settings = s;
         foreach (var line in SrBridge.Install(context.Harmony)) SrLog.Line(line);
         SrLog.Line(SrSta.Install(context.Harmony));

@@ -18,6 +18,9 @@ public static class TargetKind
 /// <summary>One enslavement spell (v0.13.0 / 0.1.8): EndDay == 0 means still enslaved.</summary>
 public readonly record struct SlaveryStint(string Faction, int StartDay, int EndDay);
 
+/// <summary>One unit-type kill tally (v0.14.0 / 0.1.10): e.g. ("Starving Bandit", 412).</summary>
+public readonly record struct UnitKill(string Unit, int Count);
+
 /// <summary>What we read from a character at one instant.</summary>
 public struct Snapshot
 {
@@ -80,6 +83,8 @@ public sealed class Stats
     public int KillsHuman, KillsRobot, KillsAnimal;
     /// <summary>Slavery history (v0.13.0 / 0.1.8): semicolon-separated "&lt;Faction&gt;|&lt;startDay&gt;|&lt;endDay&gt;" (endDay 0 = still enslaved).</summary>
     public string Slavery = "";
+    /// <summary>Personal combat kills by victim unit template (v0.14.0 / 0.1.10): semicolon-separated "&lt;Unit&gt;=&lt;Count&gt;", sorted by count desc.</summary>
+    public string KillUnits = "";
 
     public Stats Clone() => (Stats)MemberwiseClone();
 
@@ -98,13 +103,14 @@ public sealed class Stats
     public bool HasTurrets => TurretDealt > 0 || TurretKills > 0 || TurretKOs > 0 || TurretLimbs > 0;
     public bool HasPartDmg => DmgHead > 0 || DmgChest > 0 || DmgStomach > 0 || DmgArms > 0 || DmgLegs > 0;
     public bool HasTargetBreakdown => DmgHuman > 0 || DmgRobot > 0 || DmgAnimal > 0 || KillsHuman > 0 || KillsRobot > 0 || KillsAnimal > 0;
+    public bool HasUnitKills => KillUnits.Length > 0;
 
     /// <summary>The baseline = the record as it is now (a save from before fight counting).</summary>
     public void SetBaselineToNow() { BDealt = Dealt; BKills = Kills; BKOs = KosDealt; BLimbs = LimbsRemoved; B1KO = OneHitKO; B1Kill = OneHitKill; }
 
     public bool Empty => Dealt == 0 && Taken == 0 && Biggest == 0 && OneHitKO == 0 && OneHitKill == 0 && KosSuffered == 0 && TimesKO == 0 && LimbsLost == 0
                          && Kills == 0 && KosDealt == 0 && LimbsRemoved == 0 && !KcImported && FfHits == 0 && Fights == 0
-                         && !HasTurrets && !HasPartDmg && !HasTargetBreakdown && Slavery.Length == 0;
+                         && !HasTurrets && !HasPartDmg && !HasTargetBreakdown && Slavery.Length == 0 && KillUnits.Length == 0;
 }
 
 public sealed class CoreConfig
@@ -185,6 +191,7 @@ public sealed class ServiceCore
         public bool Done, LastTurret, KoTurret;
         public int TargetKind;
         public double LastHitTime;
+        public string UnitName = "";
     }
 
     // std::map in the C++: ordered by id, so every walk below visits in the same order as there
@@ -340,7 +347,7 @@ public sealed class ServiceCore
     /// <summary>A hit landed: <paramref name="before"/> just before the game applied it, <paramref name="after"/> just after. attacker 0 = unknown.
     /// friendly = the attacker counted the victim as an ally at the moment of the hit. turret = mounted turret shot (tracked separately).</summary>
     public void OnHit(ulong attacker, ulong victimId, Snapshot before, Snapshot after, double now, string victimName, bool ranged, bool friendly = false,
-        bool turret = false, int targetKind = TargetKind.Unknown)
+        bool turret = false, int targetKind = TargetKind.Unknown, string unitName = "")
     {
         ++N.Hits;
         if (now > _now) _now = now;
@@ -403,7 +410,11 @@ public sealed class ServiceCore
             if (aS is not null) aS.TurretDealt += drop;
             if (lost > 0 && aS is not null) { aS.TurretLimbs += lost; N.TurretLimbs += lost; Ev("limbRemoved", attacker, victimId, lost); }
             var t = TrackOf(victimId);
-            if (t is not null && !t.Done) { t.LastHitter = attacker; t.LastHitTime = now; t.LastTurret = true; t.TargetKind = targetKind; }
+            if (t is not null && !t.Done)
+            {
+                t.LastHitter = attacker; t.LastHitTime = now; t.LastTurret = true; t.TargetKind = targetKind;
+                if (!string.IsNullOrEmpty(unitName)) t.UnitName = unitName; else if (t.UnitName.Length == 0 && !string.IsNullOrEmpty(victimName)) t.UnitName = victimName;
+            }
             if (!before.Down && after.Down)
             {
                 if (aS is not null) { ++aS.TurretKOs; ++N.TurretKOs; Ev("koDealt", attacker, victimId, 0); }
@@ -416,7 +427,11 @@ public sealed class ServiceCore
             var aS = Get(attacker);
             if (lost > 0 && aS is not null) { aS.LimbsRemoved += lost; N.LimbsRemoved += lost; Ev("limbRemoved", attacker, victimId, lost); }
             var t = TrackOf(victimId);
-            if (t is not null && !t.Done) { t.LastHitter = attacker; t.LastHitTime = now; t.LastTurret = false; t.TargetKind = targetKind; }
+            if (t is not null && !t.Done)
+            {
+                t.LastHitter = attacker; t.LastHitTime = now; t.LastTurret = false; t.TargetKind = targetKind;
+                if (!string.IsNullOrEmpty(unitName)) t.UnitName = unitName; else if (t.UnitName.Length == 0 && !string.IsNullOrEmpty(victimName)) t.UnitName = victimName;
+            }
             if (!before.Down && after.Down)
             {
                 if (aS is not null) { ++aS.KosDealt; ++N.KosDealt; Ev("koDealt", attacker, victimId, 0); }
@@ -486,6 +501,7 @@ public sealed class ServiceCore
                     if (tr.TargetKind == TargetKind.Human) ++k.KillsHuman;
                     else if (tr.TargetKind == TargetKind.Robot) ++k.KillsRobot;
                     else if (tr.TargetKind == TargetKind.Animal) ++k.KillsAnimal;
+                    if (tr.UnitName.Length > 0) RecordUnitKill(k, tr.UnitName);
                 }
                 Ev("kill", tr.LastHitter, victimId, 0);
             }
@@ -705,6 +721,156 @@ public sealed class ServiceCore
         }
         s.Slavery = FormatSlavery(list);
         return opened;
+    }
+
+    #endregion
+
+    #region Unit-type kill ledger (v0.14.0 / 0.1.10, byte-for-byte with C++)
+
+    public static string SanitizeUnitName(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return "Unknown";
+        var bytes = Encoding.UTF8.GetBytes(raw);
+        var clean = new List<byte>(Math.Min(bytes.Length, 48));
+        foreach (byte c in bytes)
+        {
+            if (c < 0x20 || c == 0x7F || c == (byte)'=' || c == (byte)';' || c == (byte)'|') continue;
+            clean.Add(c);
+        }
+        int a = 0;
+        while (a < clean.Count && clean[a] == (byte)' ') a++;
+        int b = clean.Count;
+        while (b > a && clean[b - 1] == (byte)' ') b--;
+        int len = b - a;
+        if (len <= 0) return "Unknown";
+        if (len > 48)
+        {
+            int cut = 48;
+            while (cut > 0 && (clean[a + cut] & 0xC0) == 0x80) cut--;
+            len = cut;
+            while (len > 0 && clean[a + len - 1] == (byte)' ') len--;
+        }
+        if (len <= 0) return "Unknown";
+        return Encoding.UTF8.GetString(clean.GetRange(a, len).ToArray());
+    }
+
+    public static int UnitLexCompare(string a, string b)
+    {
+        var ba = Encoding.UTF8.GetBytes(a);
+        var bb = Encoding.UTF8.GetBytes(b);
+        int n = Math.Min(ba.Length, bb.Length);
+        for (int i = 0; i < n; i++)
+            if (ba[i] != bb[i]) return ba[i].CompareTo(bb[i]);
+        return ba.Length.CompareTo(bb.Length);
+    }
+
+    public static int CapUnitCount(long v) => v < 0 ? 0 : v > 10_000_000 ? 10_000_000 : (int)v;
+
+    static int UnitKillByteLen(string unit, int count) => Encoding.UTF8.GetByteCount(unit) + 1 + count.ToString(CultureInfo.InvariantCulture).Length;
+
+    static int CompareUnitKillDesc(UnitKill a, UnitKill b) => a.Count != b.Count ? b.Count.CompareTo(a.Count) : UnitLexCompare(a.Unit, b.Unit);
+
+    public static string FormatUnitKills(IReadOnlyList<UnitKill> list)
+    {
+        var merged = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var item in list)
+        {
+            if (item.Count <= 0) continue;
+            string u = SanitizeUnitName(item.Unit);
+            merged[u] = CapUnitCount(merged.GetValueOrDefault(u) + item.Count);
+        }
+        long other = 0;
+        var top = new List<UnitKill>(merged.Count);
+        foreach (var (u, cnt) in merged)
+        {
+            if (cnt <= 0) continue;
+            if (u == "Other") other = CapUnitCount(other + cnt);
+            else top.Add(new UnitKill(u, (int)cnt));
+        }
+        top.Sort(CompareUnitKillDesc);
+        while (top.Count > (other > 0 ? 63 : 64))
+        {
+            other = CapUnitCount(other + top[^1].Count);
+            top.RemoveAt(top.Count - 1);
+        }
+        for (;;)
+        {
+            int len = 0;
+            for (int i = 0; i < top.Count; i++) len += UnitKillByteLen(top[i].Unit, top[i].Count) + (i > 0 ? 1 : 0);
+            if (other > 0) len += UnitKillByteLen("Other", (int)other) + (top.Count == 0 ? 0 : 1);
+            if (len <= 1800 || top.Count == 0) break;
+            other = CapUnitCount(other + top[^1].Count);
+            top.RemoveAt(top.Count - 1);
+        }
+        var sb = new StringBuilder();
+        foreach (var uk in top)
+        {
+            if (sb.Length > 0) sb.Append(';');
+            sb.Append(uk.Unit).Append('=').Append(uk.Count.ToString(CultureInfo.InvariantCulture));
+        }
+        if (other > 0)
+        {
+            if (sb.Length > 0) sb.Append(';');
+            sb.Append("Other=").Append(((int)other).ToString(CultureInfo.InvariantCulture));
+        }
+        return sb.ToString();
+    }
+
+    public static List<UnitKill> ParseUnitKills(string? raw)
+    {
+        var list = new List<UnitKill>();
+        if (string.IsNullOrEmpty(raw)) return list;
+        var merged = new Dictionary<string, long>(StringComparer.Ordinal);
+        int p = 0, scanned = 0;
+        while (p < raw.Length && scanned < 256)
+        {
+            scanned++;
+            int q = raw.IndexOf(';', p);
+            if (q < 0) q = raw.Length;
+            string item = raw[p..q];
+            p = q + 1;
+            int eq = item.IndexOf('=');
+            if (eq < 0 || item.IndexOf('=', eq + 1) >= 0) continue;
+            if (!ParseSlaveryInt(item.AsSpan(eq + 1), out int cnt) || cnt < 1) continue;
+            string u = SanitizeUnitName(item[..eq]);
+            merged[u] = CapUnitCount(merged.GetValueOrDefault(u) + cnt);
+        }
+        long other = 0;
+        foreach (var (u, cnt) in merged)
+        {
+            if (cnt <= 0) continue;
+            if (u == "Other") other = CapUnitCount(other + cnt);
+            else list.Add(new UnitKill(u, (int)cnt));
+        }
+        list.Sort(CompareUnitKillDesc);
+        while (list.Count > (other > 0 ? 63 : 64))
+        {
+            other = CapUnitCount(other + list[^1].Count);
+            list.RemoveAt(list.Count - 1);
+        }
+        if (other > 0) list.Add(new UnitKill("Other", (int)other));
+        return list;
+    }
+
+    public static string SanitizeUnitKills(string? raw) => FormatUnitKills(ParseUnitKills(raw));
+
+    public static void RecordUnitKill(Stats s, string? rawUnit, int delta = 1)
+    {
+        if (delta <= 0) return;
+        var list = s.KillUnits.Length > 0 ? ParseUnitKills(s.KillUnits) : [];
+        string u = SanitizeUnitName(rawUnit);
+        bool found = false;
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].Unit == u)
+            {
+                list[i] = new UnitKill(u, CapUnitCount((long)list[i].Count + delta));
+                found = true;
+                break;
+            }
+        }
+        if (!found) list.Add(new UnitKill(u, CapUnitCount(delta)));
+        s.KillUnits = FormatUnitKills(list);
     }
 
     #endregion

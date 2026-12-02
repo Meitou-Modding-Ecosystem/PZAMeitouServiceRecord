@@ -133,6 +133,11 @@ public static class SrSave
             s.Slavery = sl;
             if (ServiceCore.SanitizeSlavery(sl).Length > 0) any = true;
         }
+        if (str.TryGetValue("pza_kill_units", out var ku) && ku.Length > 0)
+        {
+            s.KillUnits = ku;
+            if (ServiceCore.SanitizeUnitKills(ku).Length > 0) any = true;
+        }
 
         // One-time import of Kill Counter's numbers from THIS save (its STATS floats "kills", "kos", "limbs").
         if (ImportKc && !s.KcImported)
@@ -201,6 +206,8 @@ public static class SrSave
         s.KillsHuman = C(s.KillsHuman, "kills human"); s.KillsRobot = C(s.KillsRobot, "kills robot"); s.KillsAnimal = C(s.KillsAnimal, "kills animal");
         string cleanSlavery = ServiceCore.SanitizeSlavery(s.Slavery);
         if (cleanSlavery != s.Slavery) { s.Slavery = cleanSlavery; what.Add("slavery"); }
+        string cleanKillUnits = ServiceCore.SanitizeUnitKills(s.KillUnits);
+        if (cleanKillUnits != s.KillUnits) { s.KillUnits = cleanKillUnits; what.Add("kill units"); }
         if (s.Biggest > s.Dealt) { s.Biggest = (float)s.Dealt; what.Add("biggest above dealt"); }
         // the fight baseline is part of the record: never above it, never negative
         double bd = Math.Min(D(s.BDealt, "baseline"), s.Dealt);
@@ -274,6 +281,7 @@ public static class SrSave
         }
         str["pza_biggest_on"] = s.BiggestOn;
         if (s.Slavery.Length > 0) str["pza_slavery"] = s.Slavery;
+        if (s.KillUnits.Length > 0) str["pza_kill_units"] = s.KillUnits;
     }
 
     #endregion

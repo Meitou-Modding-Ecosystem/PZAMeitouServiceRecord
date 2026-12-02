@@ -62,6 +62,19 @@ public static class SrPages
             if (s.DmgRobot > 0 || s.KillsRobot > 0) t += TS(S_F_TGT_ROBOT, ServiceCore.Short(s.DmgRobot), N(s.KillsRobot)) + "\n";
             if (s.DmgAnimal > 0 || s.KillsAnimal > 0) t += TS(S_F_TGT_ANIMAL, ServiceCore.Short(s.DmgAnimal), N(s.KillsAnimal)) + "\n";
         }
+        if (s.HasUnitKills)
+        {
+            var uk = ServiceCore.ParseUnitKills(s.KillUnits);
+            if (uk.Count > 0)
+            {
+                t += "\n" + T(S_F_TOP_KILLS) + "\n";
+                int show = Math.Min(uk.Count, 5);
+                for (int i = 0; i < show; i++)
+                    t += TS(S_F_TOP_KILL_ROW, uk[i].Unit, N(uk[i].Count)) + "\n";
+                if (uk.Count > 5)
+                    t += TS(S_F_TOP_KILL_MORE, N(uk.Count - 5)) + "\n";
+            }
+        }
         if (s.HasTurrets)
         {
             t += "\n" + T(S_F_TURRETS) + "\n";
@@ -197,6 +210,114 @@ public static class SrPages
         int placed = people.Count(p => tree.Find(p.Key) is { } e && (e.Post > 0 || e.Sup.Length > 0));
         if (people.Count > placed) t += "\n" + TS(S_CM_UNPLACED, N(people.Count - placed)) + "\n";
         return t;
+    }
+
+    /// <summary>v0.14.0 / 0.1.10 Kill Ledger: horizontal bar graph scaled to the top entry.</summary>
+    public static string KillsBar(int count, int maxCount, int width = 12)
+    {
+        if (width < 1) width = 1;
+        int filled = 0;
+        if (count > 0 && maxCount > 0)
+        {
+            filled = (int)((long)count * width / maxCount);
+            if (filled < 1) filled = 1;
+            if (filled > width) filled = width;
+        }
+        string b = "[";
+        if (filled > 0) b += Aar.Words.Mark('y') + new string('#', filled) + Aar.Words.Mark('n');
+        if (filled < width) b += Aar.Words.Mark('d') + new string('.', width - filled) + Aar.Words.Mark('n');
+        return b + "]";
+    }
+
+    public static List<UnitKill> AggregateUnitKills(IReadOnlyList<Row> rows)
+    {
+        var merged = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var r in rows)
+        {
+            if (r.S.KillUnits.Length == 0) continue;
+            foreach (var uk in ServiceCore.ParseUnitKills(r.S.KillUnits))
+                merged[uk.Unit] = ServiceCore.CapUnitCount(merged.GetValueOrDefault(uk.Unit) + uk.Count);
+        }
+        long other = 0;
+        var list = new List<UnitKill>(merged.Count);
+        foreach (var (u, cnt) in merged)
+        {
+            if (cnt <= 0) continue;
+            if (u == "Other") other = ServiceCore.CapUnitCount(other + cnt);
+            else list.Add(new UnitKill(u, (int)cnt));
+        }
+        list.Sort((a, b) => a.Count != b.Count ? b.Count.CompareTo(a.Count) : ServiceCore.UnitLexCompare(a.Unit, b.Unit));
+        if (other > 0) list.Add(new UnitKill("Other", (int)other));
+        return list;
+    }
+
+    public static string KillsText(IReadOnlyList<Row> rows, bool fighterOnly, string fighterName, Stats? fighterStats, string statusLine = "")
+    {
+        var list = fighterOnly
+            ? (fighterStats is { HasUnitKills: true } ? ServiceCore.ParseUnitKills(fighterStats.KillUnits) : [])
+            : AggregateUnitKills(rows);
+        long total = 0;
+        int maxCount = 0;
+        foreach (var uk in list)
+        {
+            total += uk.Count;
+            if (uk.Count > maxCount) maxCount = uk.Count;
+        }
+        string t = fighterOnly
+            ? TS(S_KL_TITLE_FIGHTER, fighterName.Length == 0 ? T(S_F_NO_NAME) : fighterName, N(total))
+            : TS(S_KL_TITLE_SQUAD, N(total));
+        t += "\n";
+        if (statusLine.Length > 0) t += Aar.Words.Mark('g') + statusLine + Aar.Words.Mark('n') + "\n";
+        t += "\n";
+        if (list.Count == 0 || total <= 0) return t + T(S_KL_EMPTY);
+        foreach (var uk in list)
+        {
+            int pct = (int)((uk.Count * 100.0 / total) + 0.5);
+            t += TS(S_KL_ROW, KillsBar(uk.Count, maxCount), uk.Unit, N(uk.Count), N(pct)) + "\n";
+        }
+        return t;
+    }
+
+    public static string CsvCell(string s)
+    {
+        bool quote = false;
+        foreach (char c in s)
+            if (c is ',' or '"' or '\r' or '\n') { quote = true; break; }
+        if (!quote) return s;
+        return "\"" + s.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+    }
+
+    /// <summary>RFC-4180 CSV spreadsheet of squad totals and per-fighter unit kills.</summary>
+    public static string KillsCsv(IReadOnlyList<Row> rows)
+    {
+        var sb = new System.Text.StringBuilder("Scope,Fighter,Unit,Kills,SharePct\r\n");
+        var sq = AggregateUnitKills(rows);
+        long sqTotal = 0;
+        foreach (var uk in sq) sqTotal += uk.Count;
+        foreach (var uk in sq)
+        {
+            double pct = sqTotal > 0 ? uk.Count * 100.0 / sqTotal : 0.0;
+            sb.Append("Squad,ALL,").Append(CsvCell(uk.Unit)).Append(',')
+              .Append(uk.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+              .Append(Aar.Words.CFixed(pct, 1)).Append("\r\n");
+        }
+        var sorted = rows.ToList();
+        sorted.Sort((a, b) => ServiceCore.UnitLexCompare(a.Name, b.Name));
+        foreach (var r in sorted)
+        {
+            if (r.S.KillUnits.Length == 0) continue;
+            var one = ServiceCore.ParseUnitKills(r.S.KillUnits);
+            long ft = 0;
+            foreach (var uk in one) ft += uk.Count;
+            foreach (var uk in one)
+            {
+                double pct = ft > 0 ? uk.Count * 100.0 / ft : 0.0;
+                sb.Append("Fighter,").Append(CsvCell(r.Name)).Append(',').Append(CsvCell(uk.Unit)).Append(',')
+                  .Append(uk.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                  .Append(Aar.Words.CFixed(pct, 1)).Append("\r\n");
+            }
+        }
+        return sb.ToString();
     }
 
     /// <summary>Recent page: this session's combat events in the order they happened.</summary>
