@@ -1,6 +1,6 @@
 # PZA's Service Record for Meitou
 
-> **Version 0.1.8** (beta) · loads on Meitou 0.20.1 and newer (no upper cap) · checked on 0.20.1, 0.21.0, 0.22.1 and 0.22.2 nightlies · windows on
+> **Version 0.1.9** (beta) · loads on Meitou 0.20.1 and newer (no upper cap) · checked on 0.20.1, 0.24.2 and the 0.24.3 nightly · windows on
 > [PZA's Meitou UI](https://github.com/Meitou-Modding-Ecosystem/PZAMeitouUi) · English, Russian, Chinese, Japanese (the battle reports are
 > English for now) · GPLv3 or later · by PZA
 
@@ -36,6 +36,13 @@ PZA Service Record 0.13.0 to Meitou, aiming at full parity: the same rules, numb
 ![The Squad page](media/sr-squad.jpg)
 ![The Recent page](media/sr-recent.jpg)
 
+## What's new in 0.1.9
+
+- **`ServiceRecordApi` for other mods:** a small read-only API, `Stats(character)`, `Rank(character)` and `Battles(since)` (below).
+- **The Wasteland Remembers' titles on the Fighter page:** with TWR installed, the titles it gave a fighter show under their name. A player
+  setting, on by default (Settings > Mods: *Show The Wasteland Remembers' titles*). Service Record never needs TWR: without it there is
+  simply no titles line.
+
 ## What's new in 0.1.8
 
 - **Turrets tracked separately:** turret damage dealt, kills, knockouts and limbs taken have their own **TURRETS** section on the Fighter page and no longer inflate combat totals, Merit, Rank or the six-axis chart (turret friendly fire still goes to Friendly Fire).
@@ -51,7 +58,6 @@ PZA Service Record 0.13.0 to Meitou, aiming at full parity: the same rules, numb
 
 - **Military Manager** (0.2.0): the original-game plugin's chain of command, posts and portrait marks, ported to Meitou.
 - **Deaths from Meitou's own death notice** instead of the short poll the port uses today.
-- **A small read-only `ServiceRecordApi`** for other mods (below), and **TWR's titles on the Fighter page**.
 
 ## How it fits the ecosystem
 
@@ -67,11 +73,11 @@ Service Record keeps to one lane: what each fighter does in combat, measured. Ot
 
 They don't need each other. Each runs alone, and each gets better when the others are there.
 
-## A proposal: working together
+## Working together: ServiceRecordApi
 
-Proposed in [RivalryCore#140](https://github.com/Meitou-Modding-Ecosystem/RivalryCore/issues/140), for discussion with the other authors.
-Service Record would offer a small read-only API in the style of TWR's `WastelandApi`: found by reflection, plain types only, nothing
-throws, null when the mod isn't installed.
+Agreed in [RivalryCore#140](https://github.com/Meitou-Modding-Ecosystem/RivalryCore/issues/140) with the other authors. Service Record has a
+small read-only API in the style of TWR's `WastelandApi`: found by reflection, plain types only, nothing throws, null when the mod isn't
+installed. The contract goes in RivalryCore's `docs/service-record.md`.
 
 - `Stats(character)`: kills, knockouts dealt and suffered, limbs, damage dealt and taken, biggest hit, one-hit knockouts, fights.
 - `Rank(character)`.
@@ -79,8 +85,8 @@ throws, null when the mod isn't installed.
 
 What that could make possible, if the other authors want it:
 
-- **TWR's titles on the Fighter page.** Service Record reads TWR's `SquadTitles()` and shows each fighter's titles next to their numbers.
-  Deeds and titles stay TWR's.
+- **TWR's titles on the Fighter page** (in 0.1.9). Service Record reads TWR's `Titles(character)` and shows each fighter's titles under
+  their name. Deeds and titles stay TWR's.
 - **Rivalry Core** could ask which of the player's fighters is the most dangerous before deciding who to hunt.
 - **Dustlife** could name a squad's veteran in its war news.
 - **A kill cam** (PZA's Director's Kit with PZA's SlowMo) could fire on a credited kill rather than on any blow.

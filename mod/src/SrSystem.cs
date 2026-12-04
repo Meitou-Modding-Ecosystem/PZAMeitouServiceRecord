@@ -24,6 +24,9 @@ public sealed class SrSystem : ICombatHitObserver
     public static long HitLines, EventLines, UnloadForgets, Attached, Replaced, UiLines;
 
     static World? s_world;
+
+    /// <summary>The world the tick last ran (ServiceRecordApi's lookups by name); null before a game is loaded.</summary>
+    internal static World? CurrentWorld => s_world;
     static double s_now;
     static string s_lastCounterLine = "";
     static readonly Stopwatch s_real = Stopwatch.StartNew();
@@ -53,6 +56,7 @@ public sealed class SrSystem : ICombatHitObserver
         bool friendly = b?.Friendly ?? false;
         bool turret = ranged && (b?.Turret ?? false);
         int targetKind = b is not null ? b.TargetKind : SrBridge.TargetKindOf(victimCold);
+        string unitName = b is { UnitName.Length: > 0 } ? b.UnitName : SrBridge.UnitNameOf(victimCold);
         double now = world.Tick / TicksPerSecond;
         if (now > s_now) s_now = now;
 
@@ -61,7 +65,7 @@ public sealed class SrSystem : ICombatHitObserver
             EnsureLoaded(a, attackerCold);
             EnsureLoaded(v, victimCold);
             long down0 = Core.N.Downings, fresh0 = Core.N.FreshDownings;
-            Core.OnHit(a, v, before, after, s_now, vname, ranged, friendly, turret, targetKind);
+            Core.OnHit(a, v, before, after, s_now, vname, ranged, friendly, turret, targetKind, unitName);
             Hang(a, attackerCold);
             Hang(v, victimCold);
             int purpose = ranged ? (hit.Intended ? 1 : 0) : -1;   // the plugin: iShotYou's "on purpose" flag; Meitou: the shot's own target

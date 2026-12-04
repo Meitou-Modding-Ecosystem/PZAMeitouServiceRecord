@@ -376,6 +376,11 @@ public sealed class Engine
         if (atTheirs) r.Fired.Add("OUR ASSAULT");
         else if (weStruck && nEnemy >= 6) r.Fired.Add("OUR ATTACK");
         string[] resultWord = [raid ? "raid broken" : "enemy broken", raid ? "raid beaten off" : "enemy beaten off", "a hard win", "we were overrun", "no clear result"];
+        // 0.1.9: the same battle as plain fields for ServiceRecordApi.Battles (stable ids, not the report's words)
+        r.Outcome = result switch { 0 => "broken", 1 => "beaten-off", 2 => "hard-win", 3 => "overrun", _ => "unclear" };
+        (r.Raid, r.Side, r.Enemy) = (raid, side, stem.Length == 0 ? "" : foes);
+        (r.Place, r.PlaceOwner) = ctx is null ? ("", "") : (ctx.Place, ctx.PlaceKind == 1 ? side : ctx.PlaceOwner);
+        (r.EnemyCount, r.EnemyDown, r.OursCount, r.OursDown, r.OursDownByUs) = (nEnemy, enemyDown, nOurs, oursDown, oursDownFF);
         double ffTotal = 0;
         foreach (int i in ffList) ffTotal += b[i].Drop();
         int ffRanged = ffList.Count(i => b[i].Ranged);

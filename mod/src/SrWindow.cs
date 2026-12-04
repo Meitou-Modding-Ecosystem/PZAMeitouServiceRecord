@@ -49,7 +49,9 @@ public static class SrWindow
         s_squad = [.. list.OrderBy(p => p.Name, StringComparer.Ordinal)];
         // 0.1.4: the Fighter page's own character, record or not (a fresh one is in no list above): its name and post
         ulong want = s_fighter;
-        s_shown = want != 0 && SrBridge.Cold(world, SrBridge.IdOf(want)) is { } f ? new Shown(want, f.Name, SrSave.CommandOf(f.Stats)?.PostNumber ?? 0) : null;
+        // 0.1.9: and The Wasteland Remembers' titles for that fighter (read here, on the game thread, as its API asks)
+        s_shown = want != 0 && SrBridge.Cold(world, SrBridge.IdOf(want)) is { } f
+            ? new Shown(want, f.Name, SrSave.CommandOf(f.Stats)?.PostNumber ?? 0, SrSystem.Settings.TwrTitles ? SrTwr.Titles(world, f.Name) : []) : null;
     }
 
     /// <summary>A new world (new game or load, 0.1.5; under SrSystem.Lock): the squad list and the Fighter page's character are ids of the
@@ -63,12 +65,13 @@ public static class SrWindow
     }
 
     /// <summary>The Fighter page's character as the tick last saw it (any character, with a record or not).</summary>
-    sealed record Shown(ulong Key, string Name, int Post);
+    sealed record Shown(ulong Key, string Name, int Post, IReadOnlyList<(string Name, bool Squad)> Titles);
 
     static volatile Shown? s_shown;
 
     /// <summary>For the offline check: the Fighter page's character without a world.</summary>
-    public static void SetShownForCheck(ulong key, string name, int post) => s_shown = new Shown(key, name, post);
+    public static void SetShownForCheck(ulong key, string name, int post, IReadOnlyList<(string Name, bool Squad)>? titles = null) =>
+        s_shown = new Shown(key, name, post, titles ?? []);
 
     /// <summary>For the offline check: the Fighter page on <paramref name="key"/> (as STA does with a selected character).</summary>
     public static void SelectFighterForCheck(ulong key) { s_fighter = key; s_dirty = true; }
@@ -84,6 +87,7 @@ public static class SrWindow
 
     public static IReadOnlyList<string> FighterLines => s_fighterLines;
     public static IReadOnlyList<string> SquadLines => s_squadLines;
+    public static IReadOnlyList<string> KillsLines => s_killsLines;
     public static IReadOnlyList<string> ReportLines => s_reportLines;
     public static IReadOnlyList<string> HelpLines => s_helpLines;
     public static string RadarTexture => s_radar;
@@ -95,10 +99,12 @@ public static class SrWindow
 
     static ulong s_fighter;
     static int s_reportIdx = -1;
+    static bool s_klFighter;
+    static string s_klStatus = "";
     static bool s_dirty = true, s_tiny;
     static readonly Stopwatch s_clock = Stopwatch.StartNew();
     static double s_lastBuild = -10;
-    static List<string> s_fighterLines = [], s_squadLines = [], s_recentLines = [], s_reportLines = [], s_helpLines = [];
+    static List<string> s_fighterLines = [], s_squadLines = [], s_recentLines = [], s_reportLines = [], s_killsLines = [], s_helpLines = [];
     static string s_radar = "", s_radarCap = "", s_radarTipAll = "";
     static readonly string[] s_axisTip = new string[SrRadar.Axes];
     static readonly bool[] s_axisKnown = new bool[SrRadar.Axes];
@@ -146,6 +152,8 @@ public static class SrWindow
                 ("TabRecent", [L.List("lbRecent", 0.02, Top, 0.96, 0.96 - Top)]),
                 ("TabReports", [L.List("lbReport", 0.02, Top, 0.96, 0.86 - Top), L.Button("ABack", 0.02, 0.88, 0.30, 0.09),
                     L.Button("AAdvice", 0.35, 0.88, 0.30, 0.09), L.Button("ANext", 0.68, 0.88, 0.30, 0.09)]),
+                ("TabKills", [L.List("lbKills", 0.02, Top, 0.96, 0.86 - Top), L.Button("KMode", 0.02, 0.88, 0.46, 0.09),
+                    L.Button("KCsv", 0.52, 0.88, 0.46, 0.09)]),
                 ("TabHelp", [L.List("lbHelp", 0.02, Top, 0.96, 0.96 - Top)]))));
     }
 
@@ -238,11 +246,11 @@ public static class SrWindow
             if (!s_tabRestored)
             {
                 s_tabRestored = true;
-                if (s.Tab is > 0 and <= 4) host.SetTab(Id, TabsName, s.Tab);
+                if (s.Tab is > 0 and <= 5) host.SetTab(Id, TabsName, s.Tab);
                 return;
             }
             int tab = host.GetTab(Id, TabsName);
-            if (tab != s.Tab && tab is >= 0 and <= 4) Set(nameof(SrSettings.Tab), tab);
+            if (tab != s.Tab && tab is >= 0 and <= 5) Set(nameof(SrSettings.Tab), tab);
         }
         catch (Exception e)
         {
@@ -265,14 +273,15 @@ public static class SrWindow
             s_lastBuild = now;
             BuildTexts();
         }
-        PzaWindow.Enable(b, "FBack", "FSta", "FNext", "ABack", "AAdvice", "ANext", "Sort0", "Sort1", "Sort2", "Sort3", "Sort4", "Sort5");
+        PzaWindow.Enable(b, "FBack", "FSta", "FNext", "ABack", "AAdvice", "ANext", "KMode", "KCsv", "Sort0", "Sort1", "Sort2", "Sort3", "Sort4", "Sort5");
         b.Text["Root"] = T(S_WIN_NAME);
-        string[] tabs = [T(S_TAB_FIGHTER), T(S_TAB_SQUAD), T(S_TAB_RECENT), T(S_TAB_REPORTS), "?"];
+        string[] tabs = [T(S_TAB_FIGHTER), T(S_TAB_SQUAD), T(S_TAB_RECENT), T(S_TAB_REPORTS), T(S_TAB_KILLS), "?"];
         for (int i = 0; i < tabs.Length; i++) PzaWindow.TabText(b, "Tabs", i, tabs[i]);
         PzaWindow.Lines(b, "lbFighter", s_fighterLines);
         PzaWindow.Lines(b, "lbSquad", s_squadLines);
         PzaWindow.Lines(b, "lbRecent", s_recentLines);
         PzaWindow.Lines(b, "lbReport", s_reportLines);
+        PzaWindow.Lines(b, "lbKills", s_killsLines);
         PzaWindow.Lines(b, "lbHelp", s_helpLines);
         b.Text["FBack"] = T(S_BTN_BACK);
         b.Text["FSta"] = T(S_BTN_STA);
@@ -280,6 +289,8 @@ public static class SrWindow
         b.Text["ABack"] = T(S_BTN_BACK);
         b.Text["ANext"] = T(S_BTN_NEXT);
         b.Text["AAdvice"] = T(SrReports.Aar.Advice ? S_BTN_ADVICE_ON : S_BTN_ADVICE_OFF);
+        b.Text["KMode"] = T(s_klFighter ? S_BTN_KL_FIGHTER : S_BTN_KL_SQUAD);
+        b.Text["KCsv"] = T(S_BTN_KL_CSV);
         for (int k = 0; k < (int)SrPages.SortKey.Count; k++)
         {
             string n = SrPages.SortName(k);
@@ -292,6 +303,8 @@ public static class SrWindow
         PzaWindow.Tooltip(b, "ABack", T(S_TIP_PREV_BATTLE));
         PzaWindow.Tooltip(b, "ANext", T(S_TIP_NEXT_BATTLE));
         PzaWindow.Tooltip(b, "AAdvice", T(S_TIP_ADVICE));
+        PzaWindow.Tooltip(b, "KMode", T(S_TIP_KL_MODE));
+        PzaWindow.Tooltip(b, "KCsv", T(S_TIP_KL_CSV));
         BindRadar(b);
     }
 
@@ -316,22 +329,35 @@ public static class SrWindow
     static void BuildTexts()
     {
         var squad = s_squad;
+        var rows = squad.Select(p => new SrPages.Row { Name = p.Name, S = p.S, Animal = p.Animal, Post = p.Post }).ToList();
         s_fighterLines = Wrap(FighterText(squad), "lbFighter", FighterListW);
-        s_squadLines = Wrap(SrPages.SquadText([.. squad.Select(p => new SrPages.Row { Name = p.Name, S = p.S, Animal = p.Animal, Post = p.Post })], SrSystem.Settings.SortBy, 300), "lbSquad", 0.96);
+        s_squadLines = Wrap(SrPages.SquadText(rows, SrSystem.Settings.SortBy, 300), "lbSquad", 0.96);
         lock (SrSystem.Lock)
         {
             s_recentLines = Wrap(SrPages.RecentText([.. SrReports.Ring]), "lbRecent", 0.96);
             s_reportLines = Wrap(ReportText(), "lbReport", 0.96);
         }
+        s_killsLines = Wrap(KillsPageText(squad, rows), "lbKills", 0.96);
         s_helpLines = Wrap(HelpText(), "lbHelp", 0.96);   // every build: wrapped again once the list's real width is known
     }
 
-    /// <summary>The plugin's help: fifteen parts, colour words kept.</summary>
+    static string KillsPageText(List<Person> squad, List<SrPages.Row> rows)
+    {
+        if (!s_klFighter) return SrPages.KillsText(rows, false, "", null, s_klStatus);
+        var me = squad.FirstOrDefault(p => p.Key == s_fighter);
+        Stats? st;
+        lock (SrSystem.Lock) st = SrSystem.Core.Find(s_fighter)?.Clone();
+        var shown = s_shown is { } x && x.Key == s_fighter ? x : null;
+        string name = me?.Name ?? shown?.Name ?? "";
+        return SrPages.KillsText(rows, true, name, st, s_klStatus);
+    }
+
+    /// <summary>The plugin's help: sixteen parts, colour words kept.</summary>
     static string HelpText()
     {
         // the user, 2026-11-17: help still spoke of the RE_Kenshi plugin. Chain of command and language are Meitou's own here (meitou.help.*).
         // 0.1.4: Fighter, Squad, kept reports and times too (they named the plugin's STA screen, its Sort button and PZAServiceRecord.ini)
-        string[] parts = [S_HELP_INTRO, S_MEITOU_HELP_FIGHTER, S_HELP_CHART, S_HELP_RANKS, S_MEITOU_HELP_SQUAD, S_MEITOU_HELP_COMMAND, S_HELP_RECENT,
+        string[] parts = [S_HELP_INTRO, S_MEITOU_HELP_FIGHTER, S_HELP_CHART, S_HELP_RANKS, S_MEITOU_HELP_SQUAD, S_HELP_KILLS, S_MEITOU_HELP_COMMAND, S_HELP_RECENT,
             S_HELP_REPORTS, S_MEITOU_HELP_ARCHIVE, S_MEITOU_HELP_TIMES, S_HELP_NAMES, S_HELP_COLOURS, S_HELP_CREDIT, S_HELP_KEYS, S_MEITOU_HELP_LANGUAGE];
         return SrStr.Colour(string.Join("\n\n", parts.Select(T)));
     }
@@ -360,9 +386,19 @@ public static class SrWindow
         var shown = s_shown is { } x && x.Key == s_fighter ? x : null;   // 0.1.4: a character with no record yet has its name too
         string name = me?.Name ?? shown?.Name ?? "";
         int post = me?.Post ?? shown?.Post ?? 0;
-        if (st is null) return SrPages.FighterText(name, new Stats(), false, post);
+        if (st is null) return WithTitles(SrPages.FighterText(name, new Stats(), false, post), shown);
         BuildRadar(squad, st, name);
-        return SrPages.FighterText(name, st, true, post);
+        return WithTitles(SrPages.FighterText(name, st, true, post), shown);
+    }
+
+    /// <summary>0.1.9: TWR's titles for the fighter under the name line (the page itself is the plugin's, proven equal: the line is added
+    /// here). Nothing when TWR isn't there or gives none.</summary>
+    static string WithTitles(string page, Shown? shown)
+    {
+        if (!SrSystem.Settings.TwrTitles || shown is not { Titles.Count: > 0 } sh) return page;   // the setting Off: at once, without a tick
+        int nl = page.IndexOf('\n');
+        string line = TS(S_MEITOU_F_TITLES, string.Join(", ", sh.Titles.Select(t => t.Name))) + "\n";
+        return nl < 0 ? page + "\n" + line : page[..(nl + 1)] + line + page[(nl + 1)..];
     }
 
     static void BuildRadar(List<Person> squad, Stats st, string myName)
@@ -476,6 +512,12 @@ public static class SrWindow
                 Set(nameof(SrSettings.ReportAdvice), SrReports.Aar.Advice);
                 SrLog.Line($"report advice {(SrReports.Aar.Advice ? "on" : "off")} (saved)");
                 break;
+            case "KMode":
+                s_klFighter = !s_klFighter;
+                break;
+            case "KCsv":
+                ExportKillsCsv();
+                break;
             default:
                 if (e.Action.StartsWith("Sort", StringComparison.Ordinal) && int.TryParse(e.Action[4..], out int k) && k is >= 0 and < (int)SrPages.SortKey.Count)
                     Set(nameof(SrSettings.SortBy), k);
@@ -483,6 +525,24 @@ public static class SrWindow
                 break;
         }
         s_dirty = true;
+    }
+
+    static void ExportKillsCsv()
+    {
+        var rows = s_squad.Select(p => new SrPages.Row { Name = p.Name, S = p.S, Animal = p.Animal, Post = p.Post }).ToList();
+        string faction;
+        lock (SrSystem.Lock) faction = SrReports.Aar.Side;
+        string csv = SrPages.KillsCsv(rows);
+        if (SrArchive.WriteCsv(SrArchive.DefaultExportDir(), faction, csv, out string path))
+        {
+            s_klStatus = TS(S_KL_EXPORTED, path);
+            SrLog.Line($"kills CSV exported: {path} ({csv.Length} chars)");
+        }
+        else
+        {
+            s_klStatus = T(S_KL_EXPORT_FAIL);
+            SrLog.Line("kills CSV export failed");
+        }
     }
 
     static void Step(int d)

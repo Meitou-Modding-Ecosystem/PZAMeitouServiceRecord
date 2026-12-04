@@ -308,6 +308,24 @@ public static class SrText
     public const string S_HELP_CREDIT = "help.credit";
     public const string S_HELP_KEYS = "help.keys";
     public const string S_HELP_LANGUAGE = "help.language";
+    // v0.14.0 / 0.1.10 unit-type kill ledger
+    public const string S_TAB_KILLS = "tab.kills";
+    public const string S_TIP_KILLS = "tip.tab.kills";
+    public const string S_F_TOP_KILLS = "fighter.top_kills";
+    public const string S_F_TOP_KILL_ROW = "fighter.top_kill_row";
+    public const string S_F_TOP_KILL_MORE = "fighter.top_kill_more";
+    public const string S_KL_TITLE_SQUAD = "kills.title_squad";
+    public const string S_KL_TITLE_FIGHTER = "kills.title_fighter";
+    public const string S_KL_EMPTY = "kills.empty";
+    public const string S_KL_ROW = "kills.row";
+    public const string S_KL_EXPORTED = "kills.exported";
+    public const string S_KL_EXPORT_FAIL = "kills.export_fail";
+    public const string S_BTN_KL_SQUAD = "btn.kills_squad";
+    public const string S_BTN_KL_FIGHTER = "btn.kills_fighter";
+    public const string S_BTN_KL_CSV = "btn.kills_csv";
+    public const string S_TIP_KL_MODE = "tip.kills_mode";
+    public const string S_TIP_KL_CSV = "tip.kills_csv";
+    public const string S_HELP_KILLS = "help.kills";
     // the Meitou version's own lines (the user, 2026-11-17: the help still described the RE_Kenshi plugin); lang/meitou.<code>.txt
     public const string S_MEITOU_HELP_COMMAND = "meitou.help.command";
     public const string S_MEITOU_HELP_LANGUAGE = "meitou.help.language";
@@ -315,6 +333,7 @@ public static class SrText
     public const string S_MEITOU_HELP_SQUAD = "meitou.help.squad";
     public const string S_MEITOU_HELP_ARCHIVE = "meitou.help.archive";
     public const string S_MEITOU_HELP_TIMES = "meitou.help.times";
+    public const string S_MEITOU_F_TITLES = "meitou.f.titles";
 
     /// <summary>Every key with its English text, in the list's order.</summary>
     public static readonly (string Key, string En)[] Table =
@@ -622,11 +641,29 @@ public static class SrText
         (S_HELP_CREDIT, "How credit works: a kill goes to the last character who hit the victim before it died; if it dies more than 10 game minutes after its last hit, it died of wounds and nobody gets the kill. A knockout goes to the hit that dropped the victim. Hitting your own side is friendly fire: it is counted on its own and never as kills or knockouts. Someone already lying down when first seen (for example after loading a save) is not a new knockout."),
         (S_HELP_KEYS, "Shift+R opens and closes this window. \"-\" (or a double-click on the title) shrinks it to a small button you can drag; mouse wheel over it for opacity. F7 hides it with Kenshi's interface."),
         (S_HELP_LANGUAGE, "Language: the window follows Kenshi's own language (English, Russian, Chinese or Japanese); Language=en in PZAServiceRecord.ini keeps it in English. A change needs a game restart. The After-Action Reports are in English for now."),
+        (S_TAB_KILLS, "Kills"),
+        (S_TIP_KILLS, "Kill ledger by enemy unit type, with a bar graph and CSV export."),
+        (S_F_TOP_KILLS, "Top kills"),
+        (S_F_TOP_KILL_ROW, "{1}: {2}"),
+        (S_F_TOP_KILL_MORE, "... and {1} more unit types"),
+        (S_KL_TITLE_SQUAD, "Kill Ledger - Squad ({1} total)"),
+        (S_KL_TITLE_FIGHTER, "Kill Ledger - {1} ({2} total)"),
+        (S_KL_EMPTY, "No categorized kills recorded yet. Kills by enemy unit type are counted from v0.14.0 onward."),
+        (S_KL_ROW, "{1}  {2}: {3} ({4}%)"),
+        (S_KL_EXPORTED, "Exported CSV: {1}"),
+        (S_KL_EXPORT_FAIL, "Could not export CSV."),
+        (S_BTN_KL_SQUAD, "Show: Squad"),
+        (S_BTN_KL_FIGHTER, "Show: Fighter"),
+        (S_BTN_KL_CSV, "Export CSV"),
+        (S_TIP_KL_MODE, "Switch between the whole squad's kill ledger and the selected fighter's."),
+        (S_TIP_KL_CSV, "Write a spreadsheet (.csv) of kills by unit type for the squad and each fighter."),
+        (S_HELP_KILLS, "Kills: a ledger of every enemy unit type your squad (or the selected fighter) has killed, with a horizontal bar graph and an Export CSV button that writes a spreadsheet to %LOCALAPPDATA%\\kenshi\\PZAServiceRecord\\exports."),
         (S_MEITOU_HELP_COMMAND, "CHAIN OF COMMAND: posts and who leads whom come from the PZA Military Manager. Its window is not in the Meitou version yet. Posts already in the save (set with the RE_Kenshi version) show on the Fighter page and after the name on the Squad page, and they are kept when Meitou saves the game."),
         (S_MEITOU_HELP_LANGUAGE, "Language: the window follows Meitou's own language (English, Russian, Chinese or Japanese); the Language setting on Meitou's Settings > Mods page picks another. A change needs a game restart. The After-Action Reports are in English for now."),
-        (S_MEITOU_HELP_FIGHTER, "Fighter: everything recorded for one character. It opens on the character you have selected; Back and Next step through your squad, \"STA\" jumps back to the selected character."),
+        (S_MEITOU_HELP_FIGHTER, "Fighter: everything recorded for one character. It opens on the character you have selected; Back and Next step through your squad, \"STA\" jumps back to the selected character. With The Wasteland Remembers installed, the titles it gave this fighter show under the name (Settings > Mods: Show The Wasteland Remembers' titles, on by default)."),
         (S_MEITOU_HELP_SQUAD, "Squad: your squad as a table, best first; animals' names are ^alavender^n. The six buttons under it pick the column it is sorted by: kills, knockouts, damage dealt, biggest hit, damage taken, friendly fire."),
         (S_MEITOU_HELP_ARCHIVE, "Kept reports: this window shows the battles of this session only, but every report is also kept in a text file, one per faction, in %LOCALAPPDATA%\\kenshi\\PZAServiceRecord\\reports (each starts with the save it was written in; the RE_Kenshi version writes to the same files). Report numbers carry on from the last kept report. A report is about 3 KB. On Meitou's Settings > Mods page, Report archive turns this off and Report archive max MB (50) caps the folder; at the cap nothing more is written."),
         (S_MEITOU_HELP_TIMES, "Times: \"1:23\" is the time since you loaded the game, at the game's speed (paused time doesn't count); a battle's length and when each person went down use it. Next to it, in brackets, Kenshi's own clock: \"1:23 (07:41)\". Each report's title has the Day it happened, and its first lines say \"In game: Day 413, 07:40 to 07:52\". The Recent page shows both: \"[1:23 | Day 413, 07:41]\". If the Day is one off from the game's own, change Game day offset on Meitou's Settings > Mods page."),
+        (S_MEITOU_F_TITLES, "Titles (The Wasteland Remembers): {1}"),
     ];
 }

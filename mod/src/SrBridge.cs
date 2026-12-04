@@ -10,6 +10,7 @@
 // Members are looked up by name (internal types); a miss switches that part off with a line naming it, never a crash.
 using System.Reflection;
 using HarmonyLib;
+using Meitou.Data;
 using Meitou.Data.Gameplay.Bodies;
 using Meitou.Data.Save;
 using Meitou.Simulation;
@@ -39,6 +40,17 @@ public static class SrBridge
               || p.Template.StringId.Contains("284-gamedata.base", StringComparison.OrdinalIgnoreCase)
               || p.Template.StringId.Contains("stomach", StringComparison.OrdinalIgnoreCase)) ? 2 : 1,
     };
+
+    /// <summary>Merged FCS database from ModContext.Data (v0.1.10: resolves CharacterCold.RecordId to its template name).</summary>
+    public static GameDatabase? Db;
+
+    /// <summary>Victim template/archetype name (v0.14.0 / 0.1.10, e.g. "Starving Bandit", "Beak Thing"); falls back to character name.</summary>
+    public static string UnitNameOf(CharacterCold? c)
+    {
+        if (c is null) return "";
+        if (!string.IsNullOrEmpty(c.RecordId) && Db?.Find(c.RecordId) is { Name.Length: > 0 } rec) return rec.Name;
+        return c.Name ?? "";
+    }
 
     /// <summary>Victim kind for combat breakdown (v0.13.0 / 0.1.8): 1 human, 2 robot, 3 animal, 0 unknown.</summary>
     public static int TargetKindOf(CharacterCold? c)
@@ -92,6 +104,7 @@ public static class SrBridge
         public Snapshot Snap;
         public bool Friendly, Turret;
         public int VictimLeader = -1, TargetKind;
+        public string UnitName = "";
         public long Tick = -1;
     }
 
@@ -121,6 +134,7 @@ public static class SrBridge
         b.Turret = turret;
         b.VictimLeader = IsLeader(world, victim);
         b.TargetKind = TargetKindOf(victimCold);
+        b.UnitName = UnitNameOf(victimCold);
     }
 
     /// <summary>The plugin's isAlly(attacker, victim): Meitou's "A regards B as friendly" (DialogueSystem.RegardsFriendly, the original's

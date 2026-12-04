@@ -45,6 +45,29 @@ public sealed class SrArchive
         return string.IsNullOrEmpty(v) ? "" : Path.Combine(v, "kenshi", "PZAServiceRecord", "reports");
     }
 
+    public static string DefaultExportDir()
+    {
+        string? v = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+        return string.IsNullOrEmpty(v) ? "" : Path.Combine(v, "kenshi", "PZAServiceRecord", "exports");
+    }
+
+    public static bool WriteCsv(string dir, string faction, string csv, out string path)
+    {
+        path = "";
+        try
+        {
+            if (dir.Length == 0) return false;
+            Directory.CreateDirectory(dir);
+            path = Path.Combine(dir, SafeName(faction) + "_kills.csv");
+            File.WriteAllText(path, csv, new UTF8Encoding(false));
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     static double FolderBytes(string dir)
     {
         try

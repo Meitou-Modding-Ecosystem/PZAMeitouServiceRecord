@@ -49,6 +49,11 @@ public sealed class Report
     public SortedDictionary<ulong, string> Names = [];
     public List<string> Fired = [];
 
+    // 0.1.9 (ServiceRecordApi.Battles): the battle in plain fields, set where the header is written; the text is unchanged
+    public string Side = "", Enemy = "", Place = "", PlaceOwner = "", Outcome = "";
+    public bool Raid;
+    public int EnemyCount, EnemyDown, OursCount, OursDown, OursDownByUs;
+
     public string Text(bool withAdvice = false)
     {
         string s = Title + "\n" + Body + (withAdvice ? Advice : "") + Closing;
